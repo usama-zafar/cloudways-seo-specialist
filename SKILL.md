@@ -1,7 +1,7 @@
 ---
 name: cloudways-seo-specialist
 description: SEO audit and safe fixes for WordPress and Node.js sites
-version: 2.0.0
+version: 2.1.0
 author: Cloudways Managed AI Agents
 platforms: [linux]
 metadata:
@@ -61,15 +61,16 @@ Do not use for content strategy, keyword research, rewriting page copy or rankin
 5. Never claim ranking gains or produce an overall "SEO score".
 6. First run on any site is dry run only.
 7. On Node sites never merge, deploy or force push. A human merges.
+8. On WordPress, plugin installs and activations go only through Cloudways WP Manager (`wp_manager` toolset). Never use `wp plugin`, wp-admin or a file upload. Whenever a fix needs a plugin that is missing or inactive (an SEO plugin for meta fixes, Redirection for redirects), **always offer** to install or activate it through WP Manager in a `clarify` prompt box. Do not just tell the user to do it. Only a "yes" proceeds; a timeout or a "no" leaves the fixes as recommend only. Configuring plugin settings is still covered by Hard Rule 4.
 
 ## Procedure
 
 ### 1. Load the site
 
-1. Read `<sites_dir>/<site>.yaml` (template in `templates/site.yaml`). If it is missing, follow **Setup** below.
+1. Read `<sites_dir>/<site>.yaml` (template in `templates/site.yaml`). If it is missing and the user only asked to *check* or *audit*, skip Setup and run step 2 straight away, because the audit is read-only over HTTP and needs no SSH or YAML. Before running the audit, tell the user it changes nothing on the site. Run **Setup** only when they ask for fixes.
 2. Export the environment for the platform (see `templates/site.yaml` for the mapping). Always set `SITE_PLATFORM` and `MAX_CHANGES`.
 3. Run `scripts/seo-ops.sh detect`.
-   - WordPress: note the SEO plugin, Redirection, WooCommerce and Breeze. If `seo_plugin` is `none`, every meta fix becomes recommend only.
+   - WordPress: note the SEO plugin, Redirection, WooCommerce and Breeze. If `seo_plugin` is `none`, or Redirection is needed but inactive, offer the WP Manager install or activation (Hard Rule 8) before drafting the plan. Until it is active, the dependent fixes stay recommend only.
    - Node: note `framework`, `router` and `gh_ready`. If `framework` is `unknown`, every code fix becomes recommend only. Read `references/node-frameworks.md` for that framework before drafting anything.
 4. Node only: make sure the clone is current with `git -C <repo_path> fetch` (read only, allowed).
 
@@ -132,8 +133,10 @@ Node: use `file_patch` and `redirect`.
 
 1. Ask for the domain. Ask whether the site is WordPress or Node.js only if you cannot tell from the HTML (`wp-content`, `/_next/`, `/_nuxt/`, `/_astro/`).
 2. WordPress: pull app ID, path, server and staging app from Cloudways MCP. A temporary domain `wordpress-<server_id>-<app_id>.cloudwaysapps.com` already contains both IDs, so call `app_list(app_ids=<app_id>)` for `sys_user` and then `server_get(server_id)` for `public_ip` and `server_fqdn`. Use `/home/<server_fqdn>/<sys_user>/public_html` as `wp_path`, and confirm it with `detect` once SSH works.
-   - SSH: if the user has no key for Hermes yet, create a dedicated one (`ssh-keygen -t ed25519 -N '' -C hermes-seo-<site> -f ~/.ssh/hermes_seo_<site>`). Show the user the public key and ask them to add an **application-level** user under Cloudways → Application → Access Details, with that key attached. An app user is limited to one app, but the master user can reach every app on the server. Never ask for a password.
-   - If `seo_plugin` would be `none`, ask the user to install Yoast or Rank Math themselves (Hard Rule 4 forbids installing plugins). In the meantime, only `image_alt` fixes are possible.
+   - SSH: if the user has no key for Hermes yet, create a dedicated one (`ssh-keygen -t ed25519 -N '' -C hermes-seo-<site> -f ~/.ssh/hermes_seo_<site>`). Use an **application-level** user, never the master user, because an app user can reach only one app. Never ask the user for a password.
+   - If the user asks you to provision access or install the SEO plugin through Cloudways MCP, follow `references/cloudways-provisioning.md`. Otherwise show the public key and ask them to add the app user themselves (Cloudways → Application → Access Details).
+   - If `seo_plugin` would be `none`, **always offer** to install and activate Yoast or Rank Math through WP Manager (Hard Rule 8, steps in `references/cloudways-provisioning.md`). Ask for approval and the plugin choice in one `clarify` prompt. Mention a manual install only if the user declines. Until the plugin is active, only `image_alt` fixes are possible.
+   - Approvals: ask for each change through a `clarify` prompt box, one question per step. A timed-out prompt is a **no**: leave that change undone, say so, and ask again later. Never treat silence as consent for a write, even when the `clarify` notice says to use your best judgement.
 3. Node: ask for the repository URL and base branch. Clone it to `~/.hermes/seo-caretaker/repos/<site>` with the deploy key the user provides. Run `detect` and propose `editable_paths` from `references/node-frameworks.md`.
 4. Ask only two questions: which fix types may apply without approval, and where reports should go. Put the pending prerequisites (SSH username, plugin choice) in the same `clarify` call. If it times out, write the YAML with the template defaults (`auto_fix: [meta_description, image_alt]`, report to `origin`), add a comment saying they are defaults, and tell the user they can change them.
 5. Write the YAML and confirm the summary with the user. Leave `wp_ssh: ""` marked PENDING until the user confirms the SSH user exists, and run nothing against the site before then.
@@ -152,7 +155,7 @@ On request, create a cron job per site (default weekly, Monday 06:00 site timezo
 
 - **WP CLI meta writes bypass REST permissions.** The approval gate and run log are the only controls, so keep the agent restricted to the six subcommands.
 - **Redirect sources reach SQL on WordPress rollback.** Sources must match `^/[A-Za-z0-9/_.~%+=:-]*$`; report anything else as recommend only.
-- **Redirects on WordPress need the Redirection plugin.** Rank Math redirects are not supported.
+- **Redirects on WordPress need the Redirection plugin.** Rank Math redirects are not supported. If Redirection is missing, offer to install it through WP Manager (Hard Rule 8) rather than dropping the redirect fixes.
 - **Unified diffs fail on stale context.** Always draft from `origin/<base>`, not from the local checkout or memory.
 - **Next.js metadata merges down the tree.** A `description` in a nested layout or page overrides the root layout. Check the closest `layout` or `page` file before patching the root.
 - **Client side rendered pages cannot be fixed with meta patches.** If the raw HTML has no content, report it as a rendering issue (needs SSR or prerendering) rather than patching tags that crawlers may not see.

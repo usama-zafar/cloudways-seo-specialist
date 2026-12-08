@@ -36,7 +36,7 @@ Then ask Hermes to "set up SEO for example.com".
 ## Requirements
 
 On the Hermes host: `jq`, `ssh`, `git`. Optional: `gh` for pull requests, a PageSpeed Insights API key.
-On WordPress servers: WP CLI. Yoast or Rank Math for meta fixes, Redirection for redirects.
+On WordPress servers: WP CLI. Yoast or Rank Math for meta fixes, Redirection for redirects. If any of these is missing or inactive, Hermes offers to install and activate it through Cloudways WP Manager (Free plan), after your approval.
 
 ## Safety
 
